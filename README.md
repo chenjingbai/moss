@@ -4,48 +4,36 @@ MOSS-Image（5B 单流 DiT + Qwen3.5-9B 文本编码器 + FLUX.2 VAE）在 **AMD
 
 ---
 
-## 用法
-
-放到持久盘（`/workspace`），一条命令装完：
+## 快速开始
 
 ```bash
+git clone https://github.com/chenjingbai/moss-amd.git /workspace/moss
 cd /workspace/moss
-bash setup_moss.sh
+chmod +x *.sh
+
+# 一键部署（自动判断磁盘，25G 盘会走分流模式）
+nohup bash setup_moss.sh > /workspace/deploy.log 2>&1 &
+tail -f /workspace/deploy.log
 ```
 
-跑完会打印访问地址：
+部署完成后：
 
+```bash
+/workspace/moss/start.sh          # 启动 ComfyUI + 开隧道
+# 浏览器打开 https://<域名>/dsh
 ```
-  ComfyUI : https://rc-xxxx.radeon.firstdg.ai
-  工作台  : https://rc-xxxx.radeon.firstdg.ai/dsh
-```
+
+脚本会自动处理工作台路径：从仓库目录找到 `dsh_console_moss/`，链到 `/workspace/dsh_console_moss`，再挂进 ComfyUI 的 `custom_nodes`。**不需要手动建目录或软链。**
+
+### 部署流程共九步
+
+体检 → ComfyUI → 依赖 → 启动脚本 → 目录软链 → 下载模型 → 装工作台 → 启动自检 → 开隧道。任何一步失败都会明确报出原因。
 
 ### 常用参数
 
 ```bash
 bash setup_moss.sh --check      # 只体检，不动任何东西
 bash setup_moss.sh --models     # 只补模型，跳过 ComfyUI 安装
-```
-
-### 装完后日常操作
-
-```bash
-# 启动
-bash /root/ComfyUI/start.sh
-
-# 看状态
-curl -s http://127.0.0.1:8188/system_stats | head -c 200
-
-# 查隧道
-/root/.local/bin/rc-tunnel status
-```
-
-### 装工作台（脚本已自动装，手动时用）
-
-```bash
-mkdir -p /root/ComfyUI/custom_nodes
-ln -s /workspace/moss/dsh_console_moss /root/ComfyUI/custom_nodes/dsh_console_moss
-# 重启 ComfyUI，访问 /dsh
 ```
 
 ### 环境要求
