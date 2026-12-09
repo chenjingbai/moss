@@ -2,7 +2,61 @@
 
 MOSS-Image（5B 单流 DiT + Qwen3.5-9B 文本编码器 + FLUX.2 VAE）在 **AMD Radeon PRO W7900D 48GB / gfx1100** 上的完整部署方案，附 Web 工作台。
 
-> 所有字节数、耗时、节点签名都来自实机实测。
+---
+
+## 用法
+
+放到持久盘（`/workspace`），一条命令装完：
+
+```bash
+cd /workspace/moss
+bash setup_moss.sh
+```
+
+跑完会打印访问地址：
+
+```
+  ComfyUI : https://rc-xxxx.radeon.firstdg.ai
+  工作台  : https://rc-xxxx.radeon.firstdg.ai/dsh
+```
+
+### 常用参数
+
+```bash
+bash setup_moss.sh --check      # 只体检，不动任何东西
+bash setup_moss.sh --models     # 只补模型，跳过 ComfyUI 安装
+```
+
+### 装完后日常操作
+
+```bash
+# 启动
+bash /root/ComfyUI/start.sh
+
+# 看状态
+curl -s http://127.0.0.1:8188/system_stats | head -c 200
+
+# 查隧道
+/root/.local/bin/rc-tunnel status
+```
+
+### 装工作台（脚本已自动装，手动时用）
+
+```bash
+mkdir -p /root/ComfyUI/custom_nodes
+ln -s /workspace/moss/dsh_console_moss /root/ComfyUI/custom_nodes/dsh_console_moss
+# 重启 ComfyUI，访问 /dsh
+```
+
+### 环境要求
+
+| 组件 | 要求 |
+|---|---|
+| GPU | AMD gfx1100（RDNA3），建议 48 GB |
+| ROCm | 7.x |
+| PyTorch | ROCm wheel（`+rocm7.x` 后缀） |
+| ComfyUI | 0.46+ |
+| 磁盘 | `/workspace` 21 GB（持久）+ `/root` 11 GB（临时） |
 
 实测环境：
 
@@ -13,6 +67,8 @@ PyTorch   2.12.0+rocm7.14.1
 ComfyUI   0.46+
 Python    3.10.12
 ```
+
+> 所有字节数、耗时、节点签名都来自实机实测。
 
 ---
 
@@ -37,6 +93,7 @@ Python    3.10.12
 - 直接丢进 `LoraLoaderModelOnly` 即可
 
 ### 2. 必须 `cfg=1.0` + `steps=4` + `euler`
+
 
 v2.0 是 Euler-native，训练时锚定 t = 1000/910/717/24。改步数或 CFG 会偏离训练轨迹。
 
@@ -123,30 +180,19 @@ done
 
 ---
 
-## 快速开始
+## 脚本做了什么
 
-```bash
-bash setup_moss.sh
-```
+九步，每步都能重复跑（幂等）：
 
-脚本做九步：
-
-1. 体检（torch/ROCm/磁盘，动态扣掉已下载的部分）
-2. 装 ComfyUI（tarball 三源回退，git 不通时可用）
-3. 装依赖 + **固定 `huggingface-hub<2.0`**
-4. 生成 `start.sh`
-5. 建持久目录 + 软链
-6. 下载模型（带进度条和字节校验）
-7. 装工作台
-8. 启动 + 验证
-9. 开隧道，打印访问地址
-
-### 其他用法
-
-```bash
-bash setup_moss.sh --check     # 只体检，不动任何东西
-bash setup_moss.sh --models    # 只补模型，跳过 ComfyUI 安装
-```
+1. **体检**：torch/ROCm/磁盘。空间检查会动态扣掉已下载完的文件，避免「已下 18 GB 还报空间不足」
+2. **装 ComfyUI**：tarball 三源回退（`codeload` → `github` → `ghproxy`），git 不通时可用
+3. **装依赖**：`requirements.txt` + **固定 `huggingface-hub<2.0`**（2.x 与 transformers 冲突）
+4. **生成启动脚本**：`/root/ComfyUI/start.sh`
+5. **建持久目录 + 软链**：`text_encoders` / `vae` / `loras` 指向 `/workspace/moss-model`
+6. **下载模型**：带进度条（秒级刷新，显示已下/总量/速度）+ 字节数校验
+7. **装工作台**：拷到 `/workspace/dsh_console_moss` 再软链进 `custom_nodes`
+8. **启动验证**：等 `http=200`，检查核心节点齐全，扫日志里的已知错误
+9. **开隧道**：停旧建新，3 次重试，直接打印访问地址
 
 ---
 
