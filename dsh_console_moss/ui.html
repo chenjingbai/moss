@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MOSS-Image 工作台</title>
+<style>
+:root{
+  --bg:#0e1116;--panel:#161b23;--panel2:#1c2330;--line:#2a3341;
+  --tx:#e6ebf2;--tx2:#8b97a8;--acc:#4a9eff;--ok:#3ecf8e;--warn:#ffc45c;--err:#ff6b6b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);
+  font:13px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{display:grid;grid-template-columns:330px 1fr;gap:14px;padding:14px;max-width:1700px;margin:0 auto}
+@media(max-width:1000px){.wrap{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+h1{font-size:15px;margin:0 0 2px;font-weight:600}
+h2{font-size:12px;margin:14px 0 7px;color:var(--tx2);font-weight:600;
+  text-transform:uppercase;letter-spacing:.06em}
+h2:first-child{margin-top:0}
+label{display:block;font-size:11.5px;color:var(--tx2);margin:9px 0 3px}
+select,input[type=text],input[type=number],textarea{
+  width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--tx);
+  border-radius:6px;padding:7px 8px;font:inherit;font-size:12.5px;outline:none}
+select:focus,input:focus,textarea:focus{border-color:var(--acc)}
+textarea{resize:vertical;min-height:92px;font-size:12.5px}
+button{background:var(--panel2);border:1px solid var(--line);color:var(--tx);
+  border-radius:6px;padding:7px 11px;font:inherit;font-size:12.5px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600;
+  width:100%;padding:9px}
+button.pri:disabled{opacity:.5;cursor:default}
+button.sm{padding:4px 8px;font-size:11.5px}
+.row{display:flex;gap:8px}
+.row>*{flex:1;min-width:0}
+.bar{height:5px;background:#0a0d12;border-radius:3px;overflow:hidden;margin-top:3px}
+.bar>i{display:block;height:100%;background:var(--acc);width:0;transition:width .3s}
+.bar.g>i{background:var(--ok)} .bar.w>i{background:var(--warn)} .bar.r>i{background:var(--err)}
+.kv{display:flex;justify-content:space-between;font-size:11.5px;margin-top:5px}
+.kv b{font-weight:600}
+.muted{color:var(--tx2)}
+.est{font-size:11.5px;color:var(--tx2);margin-top:8px;line-height:1.7}
+.warnline{font-size:11.5px;border-radius:6px;padding:7px 9px;margin-top:8px;line-height:1.6}
+.warnline.w{background:#3a2f12;border:1px solid #6b5320;color:var(--warn)}
+.warnline.e{background:#3a1717;border:1px solid #6b2626;color:var(--err)}
+.warnline.o{background:#122f22;border:1px solid #1f5c40;color:var(--ok)}
+.drop{border:1.5px dashed var(--line);border-radius:8px;padding:18px 10px;text-align:center;
+  color:var(--tx2);font-size:12px;cursor:pointer;transition:.15s}
+.drop:hover,.drop.over{border-color:var(--acc);color:var(--acc);background:#12202f}
+.thumb{position:relative;margin-top:9px}
+.thumb img{width:100%;max-height:220px;object-fit:contain;background:#0a0d12;
+  border-radius:6px;display:block}
+.thumb .x{position:absolute;top:5px;right:5px;background:#000a;border-radius:5px;
+  padding:2px 7px;cursor:pointer;font-size:12px;color:#fff}
+.job{background:var(--panel2);border:1px solid var(--line);border-radius:8px;
+  padding:10px;margin-bottom:9px}
+.job.run{border-color:#2f5da8} .job.done{border-color:#1f5c40} .job.err{border-color:#6b2626}
+.job .top{display:flex;align-items:center;gap:8px;font-size:11.5px;margin-bottom:6px}
+.job .sub{display:flex;flex-wrap:wrap;gap:9px;font-size:11px;color:var(--tx2);margin-top:4px}
+.tag{padding:1px 7px;border-radius:4px;font-size:10.5px;font-weight:600;
+  background:var(--line);color:var(--tx2)}
+.tag.t-running{background:#22406e;color:#8ec5ff}
+.tag.t-done{background:#17503a;color:#6fe3ac}
+.tag.t-error{background:#5c1d1d;color:#ff9a9a}
+.tag.t-cancelled,.tag.t-interrupted{background:#3a3a3a;color:#aaa}
+.job .pp{font-size:11.5px;color:var(--tx2);overflow:hidden;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-all}
+.job .errbox{display:none;font-size:11px;color:var(--err);margin-top:7px;
+  background:#2a1414;border:1px solid #5c2020;border-radius:6px;padding:7px;
+  max-height:160px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+.job .acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.grid-out{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));
+  gap:9px;margin-top:8px}
+.grid-out a{display:block;position:relative}
+.grid-out img{width:100%;aspect-ratio:1;object-fit:cover;background:#0a0d12;
+  border-radius:7px;display:block}
+.grid-out .cap{font-size:10.5px;color:var(--tx2);margin-top:3px;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.empty{text-align:center;color:var(--tx2);padding:28px;font-size:12px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);
+  background:#2a3341;border:1px solid var(--line);border-radius:8px;padding:9px 16px;
+  font-size:12.5px;opacity:0;pointer-events:none;transition:.25s;z-index:99;max-width:80vw}
+#toast.on{opacity:1}
+details{margin-top:9px}
+summary{cursor:pointer;font-size:11.5px;color:var(--tx2);outline:none}
+pre{background:#0a0d12;border:1px solid var(--line);border-radius:6px;padding:9px;
+  font-size:11px;line-height:1.5;overflow:auto;max-height:300px;margin:6px 0 0;
+  white-space:pre-wrap;word-break:break-all}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 左栏 -->
+  <div>
+    <div class="card">
+      <h1>MOSS-Image</h1>
+      <div class="muted" style="font-size:11px">4 步蒸馏 · bf16 · 48G</div>
+
+      <h2>状态</h2>
+      <div id="health"></div>
+
+      <h2>模式</h2>
+      <select id="mode">
+        <option value="t2i">文生图</option>
+        <option value="i2i">图生图</option>
+      </select>
+
+      <div id="i2iBox" style="display:none">
+        <div class="drop" id="drop">点击或拖入参考图</div>
+        <div class="thumb" id="thumbWrap" style="display:none">
+          <img id="thumb" alt=""><div class="x" id="thumbX">✕</div>
+        </div>
+        <label>重绘强度 <span class="muted" id="dnv">0.75</span></label>
+        <input type="range" id="denoise" min="0.1" max="1" step="0.05" value="0.75"
+               style="width:100%;padding:0">
+        <div class="est">低=贴近原图，高=更自由</div>
+      </div>
+
+      <h2>尺寸</h2>
+      <select id="tier">
+        <option value="s">768×768</option>
+        <option value="m" selected>1024×1024</option>
+        <option value="l">1328×1328</option>
+        <option value="wide">1440×816 横</option>
+        <option value="tall">816×1440 竖</option>
+      </select>
+      <div class="row" style="margin-top:7px">
+        <input type="number" id="cw" placeholder="宽" min="256" step="16">
+        <input type="number" id="ch" placeholder="高" min="256" step="16">
+      </div>
+      <div class="est" id="resHint">自定义留空则用上面档位</div>
+
+      <h2>采样</h2>
+      <div class="row">
+        <div><label>步数</label>
+          <input type="number" id="steps" value="4" min="1" max="50"></div>
+        <div><label>CFG</label>
+          <input type="number" id="cfg" value="1.0" min="0" max="20" step="0.1"></div>
+      </div>
+      <div style="display:flex;gap:5px;margin-top:6px">
+        <button class="sm" data-steps="2" style="flex:1">2步</button>
+        <button class="sm" data-steps="3" style="flex:1">3步</button>
+        <button class="sm" data-steps="4" style="flex:1">4步★</button>
+        <button class="sm" data-steps="8" style="flex:1">8步</button>
+      </div>
+      <div id="stepHint"></div>
+
+      <div class="row" style="margin-top:8px">
+        <div><label>种子</label>
+          <input type="number" id="seed" value="0" min="0"></div>
+        <div><label>批量 <span class="muted">（一次出 N 张）</span></label>
+          <input type="number" id="batch" value="1" min="1" max="8"></div>
+      </div>
+      <div class="est">批量走 batch_size，文本编码只做一次，比连续提交快得多</div>
+      <div class="row" style="margin-top:6px">
+        <button class="sm" id="randSeed">随机种子</button>
+      </div>
+
+      <details>
+        <summary>采样器 / 调度器</summary>
+        <select id="sampler" style="margin-top:6px"></select>
+        <select id="scheduler" style="margin-top:6px"></select>
+      </details>
+
+      <h2>模型</h2>
+      <label>主模型</label><select id="unet"></select>
+      <label>文本编码器</label><select id="clip"></select>
+      <label>VAE</label><select id="vae"></select>
+      <label>4步蒸馏 LoRA <span class="muted">（关键）</span></label>
+      <select id="lora"></select>
+      <div class="row" style="margin-top:5px">
+        <div><label style="margin:0">强度</label>
+          <input type="number" id="loraStr" value="1.0" min="0" max="2" step="0.05"></div>
+      </div>
+      <label>图生图 LoRA <span class="muted">（可选）</span></label>
+      <select id="editLora"></select>
+
+      <h2>提示词</h2>
+      <textarea id="prompt" placeholder="描述画面。MOSS 双语文字渲染强，可直接写中英文标语"></textarea>
+      <label>负向</label>
+      <textarea id="negative" style="min-height:44px"></textarea>
+
+      <div id="submitWarn"></div>
+      <div style="margin-top:12px">
+        <button class="pri" id="go">生成</button>
+      </div>
+
+      <details>
+        <summary>日志</summary>
+        <pre id="logBox">点开刷新</pre>
+      </details>
+    </div>
+  </div>
+
+  <!-- 右栏 -->
+  <div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h2 style="margin:0">结果</h2>
+        <button class="sm" id="refresh">刷新</button>
+      </div>
+      <div id="jobs" style="margin-top:11px">
+        <div class="empty">还没有生成</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const api = (p, o) => fetch('/dsh/api' + p, o).then(r => r.json());
+
+let OPTS = null;
+let INIT_IMG = '';
+let LAST_JOBS = [];
+const JOB_ELS = new Map();
+const SEEN = new Map();
+const SIG = new Map();
+
+const ST = {queued:'排队',running:'生成中',done:'完成',error:'失败',
+            cancelled:'已取消',interrupted:'中断'};
+
+function toast(m, ms=2400){
+  const t=$('toast'); t.textContent=m; t.classList.add('on');
+  clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('on'),ms);
+}
+function fmtB(b){
+  if(!b&&b!==0) return '?';
+  const u=['B','KB','MB','GB'];let i=0,v=b;
+  while(v>=1024&&i<u.length-1){v/=1024;i++;}
+  return v.toFixed(i>=3?2:0)+' '+u[i];
+}
+function esc(s){
+  return String(s||'').replace(/[&<>"']/g,c=>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// ---------------- 选项 ----------------
+async function loadOptions(){
+  OPTS = await api('/options');
+  const fill=(sel,list,def)=>{
+    const el=$(sel); const prev=el.value||def;
+    el.innerHTML='';
+    if(!list||!list.length){
+      const o=document.createElement('option');
+      o.value='';o.textContent='（空）';el.appendChild(o);return;
+    }
+    list.forEach(n=>{
+      const o=document.createElement('option');
+      o.value=n;o.textContent=n;el.appendChild(o);
+    });
+    if(prev&&list.includes(prev)) el.value=prev;
+  };
+  fill('unet',OPTS.unet,OPTS.defaults.unet);
+  fill('clip',OPTS.clip,OPTS.defaults.clip);
+  fill('vae',OPTS.vae,OPTS.defaults.vae);
+  fill('lora',[''].concat(OPTS.lora),OPTS.defaults.lora);
+  fill('editLora',[''].concat(OPTS.lora),OPTS.defaults.edit_lora);
+  fill('sampler',OPTS.samplers,'euler');
+  fill('scheduler',OPTS.schedulers,'normal');
+
+  $('lora').firstChild.textContent='（不用 4 步 LoRA）';
+  $('editLora').firstChild.textContent='（不用图生图 LoRA）';
+
+  renderHealth();
+  checkReady();
+}
+
+function renderHealth(){
+  const d=OPTS&&OPTS.defaults;
+  let h='';
+  if(!d) {$('health').innerHTML='';return;}
+  if(!d.lora){
+    h+=`<div class="warnline w"><b>没找到 4 步 LoRA</b><br>
+      需要 moss_image_sft_4step_v2.0.safetensors，否则 4 步出不了好图</div>`;
+  } else {
+    h+=`<div class="warnline o">4步LoRA: ${esc(d.lora)}</div>`;
+  }
+  if(!d.unet) h+=`<div class="warnline e">没有 MOSS 主模型</div>`;
+  $('health').innerHTML=h;
+}
+
+function checkReady(){
+  const ok=$('unet').value&&$('clip').value&&$('vae').value;
+  $('go').disabled=!ok;
+  $('go').textContent=ok?'生成':'模型不齐';
+}
+
+// ---------------- 交互 ----------------
+$('mode').onchange=()=>{
+  $('i2iBox').style.display=$('mode').value==='i2i'?'block':'none';
+};
+$('denoise').oninput=()=>$('dnv').textContent=parseFloat($('denoise').value).toFixed(2);
+$('randSeed').onclick=()=>{
+  $('seed').value=Math.floor(Math.random()*4294967296);
+  toast('已生成随机种子');
+};
+$('tier').onchange=()=>{
+  const t=OPTS.tiers[$('tier').value];
+  $('resHint').textContent=`${t[0]}×${t[1]}（16 倍数）`;
+  $('cw').value=''; $('ch').value='';
+};
+document.querySelectorAll('button[data-steps]').forEach(b=>{
+  b.onclick=()=>{ $('steps').value=b.dataset.steps; stepHint(); };
+});
+$('steps').oninput=stepHint;
+function stepHint(){
+  const n=parseInt($('steps').value)||4;
+  let m='';
+  if(n!==4) m=`<div class="warnline w">4步LoRA 是 Euler-native，推荐 4 步；当前 ${n} 步</div>`;
+  $('stepHint').innerHTML=m;
+}
+
+// ---------------- 上传 ----------------
+const drop=$('drop');
+drop.onclick=()=>{
+  const i=document.createElement('input');
+  i.type='file';i.accept='image/*';
+  i.onchange=()=>i.files[0]&&upload(i.files[0]);
+  i.click();
+};
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('over');};
+drop.ondragleave=()=>drop.classList.remove('over');
+drop.ondrop=e=>{
+  e.preventDefault();drop.classList.remove('over');
+  const f=e.dataTransfer.files[0]; if(f) upload(f);
+};
+$('thumbX').onclick=()=>{
+  INIT_IMG='';$('thumbWrap').style.display='none';drop.style.display='block';
+};
+async function upload(file){
+  const fd=new FormData();
+  fd.append('file',file);fd.append('name',file.name);
+  try{
+    const r=await fetch('/dsh/api/upload',{method:'POST',body:fd}).then(x=>x.json());
+    if(!r.ok){toast(r.error||'上传失败');return;}
+    INIT_IMG=r.name;
+    $('thumb').src='/view?filename='+encodeURIComponent(r.name)+'&type=input&subfolder=';
+    $('thumbWrap').style.display='block';drop.style.display='none';
+    toast(`已上传 ${r.width}×${r.height}`);
+  }catch(e){toast('上传异常: '+e);}
+}
+
+// ---------------- 提交 ----------------
+$('go').onclick=async()=>{
+  const mode=$('mode').value;
+  if(mode==='i2i'&&!INIT_IMG){toast('图生图要先放一张图');return;}
+  const body={
+    prompt:$('prompt').value,
+    negative:$('negative').value,
+    tier:$('tier').value,
+    custom_w:$('cw').value?parseInt($('cw').value):0,
+    custom_h:$('ch').value?parseInt($('ch').value):0,
+    steps:parseInt($('steps').value)||4,
+    cfg:parseFloat($('cfg').value),
+    seed:parseInt($('seed').value)||0,
+    batch_size:parseInt($('batch').value)||1,
+    sampler:$('sampler').value,
+    scheduler:$('scheduler').value,
+    unet:$('unet').value,
+    clip:$('clip').value,
+    vae:$('vae').value,
+    lora:$('lora').value,
+    lora_strength:parseFloat($('loraStr').value),
+    edit_lora:mode==='i2i'?$('editLora').value:'',
+    init_image:mode==='i2i'?INIT_IMG:'',
+    denoise:parseFloat($('denoise').value),
+  };
+  $('go').disabled=true;
+  const n=body.batch_size;
+  $('go').textContent=n>1?`提交 ${n} 张…`:'提交中…';
+  try{
+    const r=await api('/submit',{method:'POST',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(!r.ok){toast(r.error||'提交失败',6000);}
+    else{toast(n>1?`已排队（批量 ${n} 张）`:'已排队');poll();}
+  }catch(e){toast('提交异常: '+e,4000);}
+  finally{$('go').disabled=false;checkReady();}
+};
+
+// ---------------- 任务卡片 ----------------
+function buildCard(id){
+  const el=document.createElement('div');el.className='job';el.dataset.id=id;
+  const top=document.createElement('div');top.className='top';
+  const tag=document.createElement('span');tag.className='tag';
+  const meta=document.createElement('span');meta.className='muted';
+  const jid=document.createElement('span');jid.className='mono muted';
+  jid.style.marginLeft='auto';jid.textContent=id.slice(0,6);
+  top.append(tag,meta,jid);
+  const pp=document.createElement('div');pp.className='pp';
+  const sub=document.createElement('div');sub.className='sub';
+  const media=document.createElement('div');media.className='grid-out';
+  const err=document.createElement('div');err.className='errbox';
+  const acts=document.createElement('div');acts.className='acts';
+  el.append(top,pp,sub,media,err,acts);
+  return el;
+}
+
+function cardSig(j){
+  return [j.status,(j.outputs||[]).length,(j.error||'').length,j.elapsed||''].join('|');
+}
+
+function updateCard(el,j){
+  const cls=(j.status==='queued'||j.status==='running')?'run'
+          :j.status==='done'?'done'
+          :j.status==='error'?'err':'';
+  el.className='job '+cls;
+  const tag=el.querySelector('.tag');
+  tag.className='tag t-'+j.status;
+  tag.textContent=ST[j.status]||j.status;
+  el.querySelector('.top .muted').textContent=
+    `${j.width}×${j.height} · ${j.steps}步 · seed ${j.seed}`;
+  el.querySelector('.pp').textContent=j.prompt_preview||'';
+  const bits=[];
+  if(j.mode) bits.push(j.mode);
+  if(j.elapsed) bits.push('耗时 '+j.elapsed+'s');
+  el.querySelector('.sub').textContent=bits.join(' · ');
+
+  const mw=el.querySelector('.grid-out');
+  const outs=j.outputs||[];
+  const have=SEEN.get(j.id)||0;
+  if(outs.length>have){
+    outs.slice(have).forEach(o=>{
+      const a=document.createElement('a');
+      a.href=o.url;a.target='_blank';
+      const img=document.createElement('img');
+      img.src=o.url;img.loading='lazy';img.alt=o.name;
+      const cap=document.createElement('div');
+      cap.className='cap';cap.textContent=o.name+'  '+fmtB(o.bytes);
+      a.append(img,cap);mw.appendChild(a);
+    });
+    SEEN.set(j.id,outs.length);
+  }
+
+  const eb=el.querySelector('.errbox');
+  if(j.error){eb.style.display='block';eb.textContent=j.error.slice(0,1200);}
+  else eb.style.display='none';
+
+  const acts=el.querySelector('.acts');
+  acts.innerHTML='';
+  const mk=(t,fn)=>{const b=document.createElement('button');
+    b.className='sm';b.textContent=t;b.onclick=fn;acts.appendChild(b);};
+  if(j.refill) mk('回填',()=>fillBack(j.id));
+  if(j.status==='running'||j.status==='queued') mk('取消',()=>cancel(j.id));
+  mk('删除',()=>del(j.id));
+}
+
+function renderJobs(list){
+  const box=$('jobs');LAST_JOBS=list;
+  if(!list.length){
+    if(!box.querySelector('.empty')){
+      box.innerHTML='<div class="empty">还没有生成</div>';
+      JOB_ELS.clear();SEEN.clear();SIG.clear();
+    }
+    return;
+  }
+  const ph=box.querySelector('.empty'); if(ph) ph.remove();
+  const seen=new Set();
+  list.forEach(j=>{
+    seen.add(j.id);
+    let el=JOB_ELS.get(j.id);
+    if(!el){el=buildCard(j.id);JOB_ELS.set(j.id,el);box.insertBefore(el,box.firstChild);}
+    const s=cardSig(j);
+    if(SIG.get(j.id)!==s){updateCard(el,j);SIG.set(j.id,s);}
+  });
+  for(const [id,el] of [...JOB_ELS]){
+    if(!seen.has(id)){el.remove();JOB_ELS.delete(id);SEEN.delete(id);SIG.delete(id);}
+  }
+  list.forEach((j,i)=>{
+    const el=JOB_ELS.get(j.id);
+    if(el&&box.children[i]!==el) box.insertBefore(el,box.children[i]||null);
+  });
+}
+
+function fillBack(id){
+  const j=LAST_JOBS.find(x=>x.id===id);
+  if(!j||!j.refill){toast('没有可回填的参数');return;}
+  const r=j.refill;
+  const set=(el,v)=>{if(v!==undefined&&v!==null&&v!=='') $(el).value=v;};
+  set('prompt',r.prompt);set('negative',r.negative);
+  set('steps',r.steps);set('seed',r.seed);set('cfg',r.cfg);
+  if(r.tier) $('tier').value=r.tier;
+  if(r.sampler) $('sampler').value=r.sampler;
+  if(r.scheduler) $('scheduler').value=r.scheduler;
+  const setSel=(s,v)=>{if(!v)return;const e=$(s);
+    if([...e.options].some(o=>o.value===v)) e.value=v;};
+  setSel('unet',r.unet);setSel('clip',r.clip);setSel('vae',r.vae);
+  setSel('lora',r.lora);setSel('editLora',r.edit_lora);
+  if(r.init_image){
+    INIT_IMG=r.init_image;
+    $('mode').value='i2i';$('i2iBox').style.display='block';
+    $('thumb').src='/view?filename='+encodeURIComponent(r.init_image)+'&type=input&subfolder=';
+    $('thumbWrap').style.display='block';drop.style.display='none';
+    set('denoise',r.denoise);
+    $('dnv').textContent=parseFloat($('denoise').value).toFixed(2);
+  }
+  stepHint();
+  toast('已回填');
+}
+
+async function cancel(id){await api(`/jobs/${id}/cancel`,{method:'POST'});poll();}
+async function del(id){
+  if(!confirm('删除这张及其文件？')) return;
+  await api(`/jobs/${id}/delete`,{method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({keep_files:false})});
+  const el=JOB_ELS.get(id); if(el) el.remove();
+  JOB_ELS.delete(id);SEEN.delete(id);SIG.delete(id);
+  toast('已删除');poll();
+}
+
+// ---------------- 轮询 ----------------
+let PT=null;
+async function poll(){
+  try{const r=await api('/jobs');renderJobs(r.jobs||[]);}catch(e){}
+  const busy=LAST_JOBS.some(j=>j.status==='running'||j.status==='queued');
+  clearTimeout(PT);PT=setTimeout(poll,busy?1500:5000);
+}
+
+let SINIT=false;
+async function pollStatus(){
+  try{
+    const s=await api('/status');
+    if(s.vram&&s.vram.total){
+      const used=s.vram.total-s.vram.free,pct=used/s.vram.total*100;
+      if(!SINIT){
+        const d=document.createElement('div');
+        d.innerHTML=
+          '<div class="kv"><span class="muted">显存</span><b id="vt"></b></div>'+
+          '<div class="bar"><i id="vb"></i></div>'+
+          '<div class="kv"><span class="muted">/workspace</span><b id="dt"></b></div>'+
+          '<div class="bar"><i id="db"></i></div>';
+        $('health').appendChild(d);SINIT=true;
+      }
+      $('vt').textContent=fmtB(used)+' / '+fmtB(s.vram.total);
+      $('vb').style.width=pct.toFixed(1)+'%';
+      $('vb').parentNode.className='bar '+(pct>92?'r':pct>75?'w':'g');
+      if(s.disk&&s.disk.total){
+        $('dt').textContent=fmtB(s.disk.free)+' 可用';
+        $('db').style.width=(s.disk.used/s.disk.total*100).toFixed(1)+'%';
+      }
+    }
+  }catch(e){}
+  setTimeout(pollStatus,6000);
+}
+
+async function loadLog(){
+  try{
+    const r=await api('/logs?lines=80');
+    $('logBox').textContent=r.ok?(r.lines||[]).join('\n'):(r.error||'读取失败');
+  }catch(e){$('logBox').textContent='读取失败';}
+}
+$('refresh').onclick=()=>{poll();loadLog();};
+
+(async function init(){
+  await loadOptions();
+  $('tier').onchange();
+  stepHint();
+  poll();pollStatus();
+})();
+</script>
+</body>
+</html>
